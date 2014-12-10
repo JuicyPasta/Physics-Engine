@@ -24,16 +24,23 @@ public class Polygon extends Piston {
     }
 
     public void update(){
-        for (int i = 0; i < pts.length; i++){
-            if (pts[i].x + velocity.x < 0 || pts[i].x + velocity.x  >= Main.SIZE){
-                velocity.x *= -1;
-            }
-            if (pts[i].y + velocity.y < 0 || pts[i].y + velocity.y >= Main.SIZE){
-                velocity.y *= -1;
-            }
+        // check the corners once, flipping per corner meant two corners out = no bounce
+        double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+        for (Pair pt : pts){
+            minX = Math.min(minX, pt.x); maxX = Math.max(maxX, pt.x);
+            minY = Math.min(minY, pt.y); maxY = Math.max(maxY, pt.y);
+        }
+        if ((minX + velocity.x < 0 && velocity.x < 0) || (maxX + velocity.x >= Main.SIZE && velocity.x > 0)){
+            velocity.x *= -1;
+        }
+        if ((minY + velocity.y < 0 && velocity.y < 0) || (maxY + velocity.y >= Main.SIZE && velocity.y > 0)){
+            velocity.y *= -1;
         }
 
         super.update();
+        // corners move with the physics now instead of whenever it got drawn
+        coordsUpdate();
     }
 
     private void coordsUpdate() {
@@ -54,7 +61,7 @@ public class Polygon extends Piston {
 
 
     public void draw(Graphics g){
-        coordsUpdate();
+        g.setColor(Color.BLACK);
         int[] x = new int [pts.length];
         int[] y = new int [pts.length];
         for (int i = 0; i < pts.length; i++){
@@ -62,11 +69,16 @@ public class Polygon extends Piston {
             y[i] = (int)pts[i].y;
         }
         g.drawPolygon(x,y,sides);
+        if(showLine){
+            Pair end = position.getCopy().basicAdd(velocity.getCopy().multiplyScalar(10));
+            g.drawLine((int)(position.x),(int)(position.y),(int)end.x,(int)end.y);
+        }
     }
 
     @Override
     public double mass() {
-        return 6000;//replace w area formula
+        // area of a regular polygon = n * s^2 / (4 * tan(pi/n))
+        return sides * sideLength * sideLength / (4 * Math.tan(Math.PI / sides)) * density;
     }
 
     public ArrayList<Pair> getNormals() {

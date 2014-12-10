@@ -38,10 +38,11 @@ public class Circle extends Piston {
     }
 
     public void update(){
-        if ( position.x + velocity.x - r < 0 || position.x + velocity.x + 2 * lengthToEdge(0) >= Main.SIZE){
+        // only flip if its heading into the wall, otherwise balls pushed past it get stuck jittering
+        if ((position.x + velocity.x - r < 0 && velocity.x < 0) || (position.x + velocity.x + r >= Main.SIZE && velocity.x > 0)){
             velocity.x *= -1;
         }
-        if (position.y + velocity.y - r < 0 || position.y + velocity.y + 2 * lengthToEdge(3 * Math.PI / 2) >= Main.SIZE){
+        if ((position.y + velocity.y - r < 0 && velocity.y < 0) || (position.y + velocity.y + r >= Main.SIZE && velocity.y > 0)){
             velocity.y *= -1;
         }
 

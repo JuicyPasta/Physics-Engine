@@ -51,6 +51,7 @@ public abstract class Piston {
         addPair(velocity, acc); // thread safe
         acc.multiplyScalar(0);
         addPair(position, velocity); // thread safe
+        vrot *= .99; // a little drag on spin so collisions cant keep winding it up
     }
 
     public abstract double mass();

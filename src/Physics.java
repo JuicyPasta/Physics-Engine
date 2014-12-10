@@ -12,14 +12,11 @@ public class Physics{
         this.couples = new ArrayList<Couple> ();
     }
     public void refreshCouples (ArrayList <Piston> others){
-        if (others.size() > 1){
-            couples.clear();
-            for (int i = 0; i < others.size(); i ++){
-                for (int j = i+1; j < others.size(); j++){
-                    if (i != j) {
-                        couples.add(new Couple(others.get(i), others.get(j)));
-                    }
-                }
+        // always clear, otherwise pistons removed with 'c' keep colliding
+        couples.clear();
+        for (int i = 0; i < others.size(); i ++){
+            for (int j = i+1; j < others.size(); j++){
+                couples.add(new Couple(others.get(i), others.get(j)));
             }
         }
     }
@@ -30,7 +27,8 @@ public class Physics{
             Piston b = coup.b;
             if ((!a.ghost && !b.ghost)) {
 
-                double distance = distance(a, b);
+                // dont let the force blow up when they overlap, it used to launch things off the screen
+                double distance = Math.max(distance(a, b), a.r + b.r);
                 double force = GRAV_CONST * a.mass() * b.mass() / (distance * distance);
                 // Makes a pair that points toward the other piston
                 Pair direction = new Pair(b.position.x - a.position.x, b.position.y - a.position.y);
@@ -41,7 +39,7 @@ public class Physics{
                 Pair dir2 = new Pair(-direction.x, -direction.y);
                 // Converts the force into acceleration
                 direction.divideScalar(a.mass());
-                dir2.divideScalar(a.mass());
+                dir2.divideScalar(b.mass());
 
                 a.acc.basicAdd(direction);
                 b.acc.basicAdd(dir2);
@@ -94,6 +92,7 @@ public class Physics{
         for (Couple coup : couples){
             Piston pista = coup.a;
             Piston pistb = coup.b;
+            if (pista.ghost || pistb.ghost) continue;
 
             // CIRCLE - CIRCLE
             if (pista instanceof Circle && pistb instanceof Circle){
@@ -101,7 +100,7 @@ public class Physics{
                 Circle b = (Circle) pistb;
                 Pair contactVect = a.position.getCopy().getDifference(b.position.getCopy());
                 double dist = a.r+b.r - contactVect.r();
-                if (!a.ghost && !b.ghost && dist >= 0){
+                if (dist >= 0){
                     collide(contactVect.convertUnit(),dist,a,b);
                 }
             }
@@ -116,45 +115,32 @@ public class Physics{
                 Circle a = (Circle) pista;
                 Polygon b = (Polygon) pistb;
 
-                ArrayList<Pair> normals = b.getNormals();
-                Pair[] points = b.pts;
-
+                // copy the list, adding to b's normals directly made them pile up every frame
+                ArrayList<Pair> normals = new ArrayList<Pair>(b.getNormals());
                 for (int q = 0; q < b.pts.length; q ++){
                     normals.add(a.position.getCopy().getDifference(b.pts[q]).convertUnit());
                 }
-                // Find the axis of least penetration
+
+                // circle projects to [center - r, center + r] on every axis
                 double minPen = Double.MAX_VALUE;
                 Pair finNormal = null;
-
-                for (int q = 0; q < normals.size(); q++) {
-                    Pair normal = normals.get(q);
-                        double circPt = a.position.getCopy().projOnTo(normal).r();
-                        double min = Double.MAX_VALUE;
-                        double max = Double.MIN_VALUE;
-                        double cmin = circPt - a.r;
-                        double cmax = circPt + a.r;
-
-                        for (Pair pair : points) {
-
-                            double projection = pair.getCopy().projOnTo(normal).r();
-                            if (projection > max) max = projection;
-                            if (projection < min) min = projection;
-
-                        }
-                        double penDepth = (Math.min(max - cmin, cmax - min));
-                        // if the pen depth is negative, were done
-                        if (penDepth < 0){
-                            finNormal = null;
-                            break;
-                        }
-                        if (penDepth > 0 && penDepth < minPen && a.position.getCopy().getDifference(b.position).dotProduct(normal) >= 0) {
-                            minPen = penDepth;
-                            finNormal = normal;
-                        }
+                for (Pair normal : normals) {
+                    double circPt = a.position.dotProduct(normal);
+                    double[] range = project(b.pts, normal);
+                    double penDepth = Math.min(range[1] - (circPt - a.r), (circPt + a.r) - range[0]);
+                    // found a gap, so they arent touching
+                    if (penDepth <= 0){
+                        finNormal = null;
+                        break;
+                    }
+                    if (penDepth < minPen) {
+                        minPen = penDepth;
+                        finNormal = normal;
+                    }
                 }
 
                 if (finNormal != null) {
-                    collide(finNormal, minPen, a, b);
+                    collide(pointAtB(finNormal, a, b), minPen, a, b);
                 }
 
             }
@@ -163,55 +149,52 @@ public class Physics{
                 Polygon a = (Polygon) pista;
                 Polygon b = (Polygon) pistb;
 
-                ArrayList<Pair> normals = a.getNormals();
+                ArrayList<Pair> normals = new ArrayList<Pair>(a.getNormals());
                 normals.addAll(b.getNormals());
-                Pair[] apoints = a.pts;
-                Pair[] bpoints = b.pts;
 
-                for (int q = 0; q < b.pts.length; q ++){
-                    normals.add(a.position.getCopy().getDifference(b.pts[q]).convertUnit());
-                }
                 // Find the axis of least penetration
                 double minPen = Double.MAX_VALUE;
                 Pair finNormal = null;
-
-                for (int q = 0; q < normals.size(); q++) {
-                    Pair normal = normals.get(q);
-                    double amin = Double.MAX_VALUE;
-                    double amax = Double.MIN_VALUE;
-                    double bmin = Double.MAX_VALUE;
-                    double bmax = Double.MIN_VALUE;
-
-                    for (Pair pair : apoints) {
-                        double projection = pair.getCopy().projOnTo(normal).r();
-                        if (projection > amax) amax = projection;
-                        if (projection < amin) amin = projection;
-
-                    }
-                    for (Pair pair : bpoints) {
-                        double projection = pair.getCopy().projOnTo(normal).r();
-                        if (projection > bmax) bmax = projection;
-                        if (projection < bmin) bmin = projection;
-
-                    }
-                    double penDepth = (Math.min(amax - bmin, bmax - amin));
-                    // if the pen depth is negative, were done
-                    if (penDepth < 0){
+                for (Pair normal : normals) {
+                    double[] arange = project(a.pts, normal);
+                    double[] brange = project(b.pts, normal);
+                    double penDepth = Math.min(arange[1] - brange[0], brange[1] - arange[0]);
+                    if (penDepth <= 0){
                         finNormal = null;
                         break;
                     }
-                    if (penDepth > 0 && penDepth < minPen && a.position.getCopy().getDifference(b.position).dotProduct(normal) >= 0) {
+                    if (penDepth < minPen) {
                         minPen = penDepth;
                         finNormal = normal;
                     }
                 }
 
                 if (finNormal != null) {
-                    collide(finNormal, minPen, a, b);
+                    collide(pointAtB(finNormal, a, b), minPen, a, b);
                 }
             }
 
         }
+    }
+
+    // min and max of the points projected onto a unit axis
+    // (used to take the length of the projection, which lost the sign and broke SAT for half the axes)
+    private double[] project(Pair[] pts, Pair axis){
+        double min = Double.MAX_VALUE;
+        double max = -Double.MAX_VALUE;
+        for (Pair pair : pts) {
+            double projection = pair.dotProduct(axis);
+            if (projection > max) max = projection;
+            if (projection < min) min = projection;
+        }
+        return new double[]{min, max};
+    }
+
+    // collide() wants the normal pointing from a to b
+    private Pair pointAtB(Pair normal, Piston a, Piston b){
+        Pair n = normal.getCopy();
+        if (a.position.getCopy().getDifference(b.position).dotProduct(n) < 0) n.multiplyScalar(-1);
+        return n;
     }
 
     double elasticity = .9;
@@ -229,10 +212,7 @@ public class Physics{
         // Handles spinning
         //find where a and b collided relative to the normal
         Pair plane = normal.getCopy().getNorm();
-        Pair relativePosition = a.position.getCopy().getDifference(b.position).projOnTo(plane);
-        double relPlaneA = a.position.getCopy().projOnTo(plane).r();
-        double relPlaneB = b.position.getCopy().projOnTo(plane).r();
-        double dist = relPlaneA - relPlaneB;
+        double dist = a.position.dotProduct(plane) - b.position.dotProduct(plane);
         double aratio = dist/a.r; // ratio of how much goes to spin and how much goes to position
         double bratio = dist/b.r; // if the ratio is 1, 100% goes to spin, if 0, all goes to velocity
         a.vrot = a.vrot - aratio/50;
