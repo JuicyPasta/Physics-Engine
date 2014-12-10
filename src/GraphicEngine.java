@@ -1,5 +1,4 @@
 import javax.swing.*;
-import java.applet.Applet;
 import java.awt.*;
 import java.awt.image.BufferStrategy;
 import java.util.ArrayList;
@@ -9,52 +8,62 @@ import java.util.ArrayList;
  */
 public class GraphicEngine extends JFrame implements Runnable {
 
-    BufferStrategy bs;
+    // draw on a canvas instead of the frame itself, the frame put (0,0) under the title bar
+    Canvas canvas;
     ArrayList<Piston> arr;
     Physics physics;
-    boolean graphicLinesOn;
-    public GraphicEngine(ArrayList<Piston> pistons, Physics physics){
+    Engine engine;
+    public GraphicEngine(ArrayList<Piston> pistons, Physics physics, Engine engine){
         this.physics = physics;
         this.arr = pistons;
-        setSize(Main.SIZE,Main.SIZE);
-        setBackground(Color.WHITE);
-        setTitle("GraphicV12");
+        this.engine = engine;
+        setTitle("GraphicV12 - drag to throw, 1 field, 2 gravity, s stop, l lines, c clear");
+        canvas = new Canvas();
+        canvas.setPreferredSize(new Dimension(Main.SIZE, Main.SIZE));
+        canvas.setBackground(Color.WHITE);
+        canvas.setIgnoreRepaint(true);
+        canvas.setFocusable(true);
+        add(canvas);
         setResizable(false);
-        setVisible(true);
-        createBufferStrategy(2);
+        pack();
+        setLocationRelativeTo(null);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        graphicLinesOn = false;
+        setVisible(true);
+        canvas.createBufferStrategy(2);
+        canvas.requestFocus();
     }
 
     public void paintUpdate(){
-        BufferStrategy bs = getBufferStrategy();
+        BufferStrategy bs = canvas.getBufferStrategy();
         Graphics g = bs.getDrawGraphics();
-        paintNow(g);
-
+        // same lock as the physics so pistons dont get added/removed mid draw
+        synchronized (engine) {
+            drawScene(g, arr, physics, engine.fieldOn);
+        }
         g.dispose();
         bs.show();
+        Toolkit.getDefaultToolkit().sync();
     }
 
-    private synchronized void paintNow(Graphics g){
-        //do all drawing here
+    // do all drawing here, static so the recorder can draw without a window
+    public static void drawScene(Graphics g, ArrayList<Piston> arr, Physics physics, boolean fieldOn){
         g.setColor(Color.WHITE);
         g.fillRect(0,0,Main.SIZE,Main.SIZE);
         g.setColor(Color.BLACK);
-        if (graphicLinesOn) {
+        if (fieldOn) {
             physics.drawGrav(g);
+        }
+        // smooth edges on the shapes, the field looks better without it
+        if (g instanceof Graphics2D) {
+            ((Graphics2D) g).setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         }
         for (int i = 0; i < arr.size(); i++){
             arr.get(i).draw(g);
         }
-
-
     }
 
     @Override
     public void run() {
-        createBufferStrategy(2);
-        bs = getBufferStrategy();
-
         while (true) {
             try {
                 Thread.sleep(1000 / 60); // 1000/fps

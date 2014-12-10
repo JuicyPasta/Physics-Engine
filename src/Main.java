@@ -1,8 +1,6 @@
-import javax.swing.*;
-import java.awt.event.KeyListener;
-import java.awt.event.MouseListener;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
-import java.util.HashMap;
 
 /**
  * Created by Kyle on 11/13/2014.
@@ -10,10 +8,8 @@ import java.util.HashMap;
  *
  * Notes section:
  *
- * TODO: thread safe array conversion
  * friction?
  * removing pistons - need to switch array to hashmap/2d array of Pair object (neighbors)
- * polygons, hows to
  */
 public class Main {
     public static int SIZE = 800;
@@ -22,39 +18,37 @@ public class Main {
     static Physics phy;
     public static void main(String[] args) {
         ArrayList<Piston> arr = new SafeArrayList<Piston>();
-
-
-
+        buildScene(arr);
 
         phy = new Physics(arr);
-        Piston p = new Circle(new Pair(380,200),new Pair(0,0),0,0,1,15,false,true);
-        Piston earth = new Circle(new Pair(400,2000000),new Pair(0,0),0,0,10000,15,false,true);
-        Piston p1 = new Circle(new Pair(200,310),new Pair(4,0),0,0,1,15,false,true);
-        Piston p3 = new Polygon(new Pair(210,400), new Pair(0,0),Math.PI/4,0,false,false,3,90);
-        //Piston p2 = new Piston(new Pair (201,150),new Pair(.4,.1),0,1,1,new Circle(25),arr,phy);
-        //Piston p4 = new Polygon(new Pair(380,340), new Pair(0,0),0,0,true,false,4,50);
-        //arr.add(p);
-        //arr.add(p1);
-        arr.add(p3);
-        //arr.add(p2);
-        //arr.add(p4);
-        //arr.add(earth);
+        e = new Engine(arr, phy);
+        ge = new GraphicEngine(arr, phy, e);
 
-        ge = new GraphicEngine(arr,phy);
-        e = new Engine(arr);
-        phy.refreshCouples(arr);
+        MasterListener listener = new MasterListener(e, arr, phy);
+        ge.canvas.addMouseListener(listener);
+        ge.canvas.addMouseMotionListener(listener);
 
-        // this seems jank, fix later
-        MouseListener mouseListener = new MasterListener(e,ge,arr,phy);
-        KeyListener keyListener = new MasterListener(e,ge,arr,phy);
+        // the key listener on the frame never got focus, so listen for keys on the whole window instead
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(ev -> {
+            if (ev.getID() == KeyEvent.KEY_TYPED) listener.keyTyped(ev);
+            return false;
+        });
 
-        ge.addMouseListener(mouseListener);
-        ge.addKeyListener(keyListener);
+        System.out.println("drag to throw a ball (right drag for a big one)");
+        System.out.println("1 gravity field, 2 gravity, s stop everything, l velocity lines, c clear balls");
+
         Thread t1 = new Thread(ge);
         Thread t2 = new Thread(e);
         t1.start();
         t2.start();
 
+    }
+
+    // starting pistons
+    static void buildScene(ArrayList<Piston> arr){
+        arr.add(new Polygon(new Pair(230,520), new Pair(0,0),Math.PI/4,0,false,false,3,110));
+        arr.add(new Polygon(new Pair(560,330), new Pair(0,0),0.3,0,false,false,4,80));
+        arr.add(new Polygon(new Pair(590,620), new Pair(0,0),0,0,false,false,5,55));
     }
 
 }

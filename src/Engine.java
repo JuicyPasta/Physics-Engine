@@ -9,10 +9,14 @@ public class Engine implements Runnable{
     ArrayList <Piston> pistons;
     Physics phys;
     boolean gravityOn;
-    public Engine(ArrayList<Piston> pistons){
+    boolean fieldOn; // draw the gravity field
+    public Engine(ArrayList<Piston> pistons, Physics phys){
         this.pistons = pistons;
-        this.phys = new Physics(pistons);
+        // share the physics with main, it used to make its own so nothing collided until you clicked
+        this.phys = phys;
         gravityOn = false;
+        fieldOn = false;
+        refreshCouples();
     }
     public synchronized void refreshCouples (){ //refreshes physics refreshCouples
         phys.refreshCouples(pistons);
@@ -21,31 +25,23 @@ public class Engine implements Runnable{
 
         phys.resolveCollisions();
         if (gravityOn) {
-            //phys.refreshCouples(pistons);//THIS NEEDS TO BE FIXED
-
             phys.updateGrav();
         }
 
-        for (Piston p: pistons){
-            p.update();
+        for (int i = 0; i < pistons.size(); i++){
+            pistons.get(i).update();
         }
     }
 
     @Override
     public void run() {
-        long lastTime = System.currentTimeMillis();
         while (true){
             try {
-
                 //TODO: better way to do this is to define speed as a pixels/ms and pass in (msSinceLastPass), that way you get max refresh rate
-
-                //1000/60 - time it took to complete last cycle
-                long diff = System.currentTimeMillis() - lastTime;
-                Thread.sleep(1000/60); //catch negative
+                Thread.sleep(1000/60);
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
-            lastTime = System.currentTimeMillis();
             update();
         }
     }
