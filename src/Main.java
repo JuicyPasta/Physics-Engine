@@ -10,13 +10,21 @@ import java.util.ArrayList;
  *
  * friction?
  * removing pistons - need to switch array to hashmap/2d array of Pair object (neighbors)
+ *
+ * java Main                          opens the window
+ * java Main --record <dir> <frames>  renders a scripted demo to pngs, no window needed
  */
 public class Main {
     public static int SIZE = 800;
     static GraphicEngine ge;
     static Engine e;
     static Physics phy;
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("--record")) {
+            Recorder.record(args.length > 1 ? args[1] : "frames", args.length > 2 ? Integer.parseInt(args[2]) : 200);
+            return;
+        }
+
         ArrayList<Piston> arr = new SafeArrayList<Piston>();
         buildScene(arr);
 
@@ -44,7 +52,7 @@ public class Main {
 
     }
 
-    // starting pistons
+    // starting pistons, the recorder uses the same ones
     static void buildScene(ArrayList<Piston> arr){
         arr.add(new Polygon(new Pair(230,520), new Pair(0,0),Math.PI/4,0,false,false,3,110));
         arr.add(new Polygon(new Pair(560,330), new Pair(0,0),0.3,0,false,false,4,80));
